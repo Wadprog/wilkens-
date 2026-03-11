@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Product Identifier - POC</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f1117;
+      color: #e1e1e6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 100%;
+      padding: 1.5rem 2rem;
+      background: #161822;
+      border-bottom: 1px solid #2a2d3a;
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: #7c8aff;
+    }
+
+    header p {
+      font-size: 0.85rem;
+      color: #6b6f80;
+      margin-top: 0.3rem;
+    }
+
+    main {
+      width: 100%;
+      max-width: 720px;
+      padding: 2rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* Upload Area */
+    .upload-area {
+      border: 2px dashed #2a2d3a;
+      border-radius: 12px;
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .upload-area:hover {
+      border-color: #7c8aff;
+      background: rgba(124, 138, 255, 0.04);
+    }
+
+    .upload-area.has-image {
+      padding: 1rem;
+      border-style: solid;
+      border-color: #2a2d3a;
+      cursor: default;
+    }
+
+    .upload-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .upload-area h2 {
+      font-size: 1.1rem;
+      font-weight: 500;
+      margin-bottom: 0.4rem;
+    }
+
+    .upload-area span {
+      font-size: 0.8rem;
+      color: #6b6f80;
+    }
+
+    .upload-area input[type="file"] { display: none; }
+
+    .preview-container {
+      position: relative;
+      width: 100%;
+    }
+
+    .preview-container img {
+      width: 100%;
+      border-radius: 8px;
+      display: block;
+    }
+
+    .btn-change {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(0,0,0,0.6);
+      border: 1px solid #444;
+      color: #e1e1e6;
+      padding: 0.35rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .btn-change:hover { background: rgba(0,0,0,0.8); }
+
+    /* Identify Button */
+    .btn-identify {
+      width: 100%;
+      padding: 0.9rem;
+      background: #7c8aff;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-identify:hover { background: #6570e0; }
+    .btn-identify:disabled {
+      background: #2a2d3a;
+      color: #555;
+      cursor: not-allowed;
+    }
+
+    /* Loading Overlay */
+    .loading-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 17, 23, 0.92);
+      z-index: 100;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+    }
+
+    .loading-overlay.active { display: flex; }
+
+    .spinner {
+      width: 56px;
+      height: 56px;
+      border: 4px solid #2a2d3a;
+      border-top-color: #7c8aff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-overlay p {
+      font-size: 1rem;
+      color: #9ba1b8;
+      transition: opacity 0.3s;
+    }
+
+    /* Results */
+    .results-section {
+      display: none;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .results-section.active { display: flex; }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .results-header h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #7c8aff;
+    }
+
+    .results-header span {
+      font-size: 0.75rem;
+      color: #6b6f80;
+    }
+
+    .result-card {
+      background: #161822;
+      border: 1px solid #2a2d3a;
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      animation: fadeUp 0.35s ease both;
+    }
+
+    .result-card:nth-child(2) { animation-delay: 0.08s; }
+    .result-card:nth-child(3) { animation-delay: 0.16s; }
+    .result-card:nth-child(4) { animation-delay: 0.24s; }
+    .result-card:nth-child(5) { animation-delay: 0.32s; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-info { display: flex; flex-direction: column; gap: 0.15rem; }
+    .result-label { font-weight: 600; font-size: 0.95rem; }
+    .result-category { font-size: 0.75rem; color: #6b6f80; }
+
+    .confidence-badge {
+      padding: 0.3rem 0.7rem;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .confidence-high { background: rgba(52, 211, 153, 0.15); color: #34d399; }
+    .confidence-med  { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+    .confidence-low  { background: rgba(239, 68, 68, 0.15); color: #ef4444; }
+
+    .result-card { cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+    .result-card:hover {
+      border-color: #7c8aff;
+      background: rgba(124, 138, 255, 0.06);
+    }
+
+    /* Product Detail Modal */
+    .product-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(15, 17, 23, 0.95);
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .product-modal.active { display: flex; }
+
+    .product-page {
+      background: #161822;
+      border: 1px solid #2a2d3a;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 600px;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: fadeUp 0.3s ease;
+    }
+
+    .product-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid #2a2d3a;
+    }
+
+    .product-topbar span {
+      font-size: 0.8rem;
+      color: #6b6f80;
+    }
+
+    .btn-back {
+      background: none;
+      border: 1px solid #2a2d3a;
+      color: #9ba1b8;
+      padding: 0.35rem 0.85rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .btn-back:hover { border-color: #7c8aff; color: #e1e1e6; }
+
+    .product-hero {
+      padding: 2rem 1.5rem;
+      text-align: center;
+      border-bottom: 1px solid #2a2d3a;
+    }
+
+    .product-hero-icon {
+      width: 80px;
+      height: 80px;
+      margin: 0 auto 1rem;
+      background: rgba(124, 138, 255, 0.1);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+    }
+
+    .product-hero h2 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 0.3rem;
+    }
+
+    .product-hero .product-cat {
+      font-size: 0.8rem;
+      color: #7c8aff;
+      margin-bottom: 0.75rem;
+    }
+
+    .product-hero .product-price {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #34d399;
+    }
+
+    .product-hero .product-price-note {
+      font-size: 0.75rem;
+      color: #6b6f80;
+      margin-top: 0.2rem;
+    }
+
+    .product-details {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid #2a2d3a;
+    }
+
+    .product-details h4 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #6b6f80;
+      margin-bottom: 0.75rem;
+    }
+
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.45rem 0;
+      font-size: 0.85rem;
+    }
+
+    .detail-row .detail-key { color: #9ba1b8; }
+    .detail-row .detail-val { color: #e1e1e6; font-weight: 500; }
+
+    .in-stock { color: #34d399 !important; }
+    .low-stock { color: #fbbf24 !important; }
+
+    /* Suppliers */
+    .suppliers-section {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid #2a2d3a;
+    }
+
+    .suppliers-section h4 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #6b6f80;
+      margin-bottom: 0.75rem;
+    }
+
+    .supplier-card {
+      background: #1c1f2e;
+      border: 1px solid #2a2d3a;
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .supplier-info { display: flex; flex-direction: column; gap: 0.15rem; }
+    .supplier-name { font-weight: 600; font-size: 0.9rem; }
+    .supplier-meta { font-size: 0.75rem; color: #6b6f80; }
+
+    .supplier-price {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #e1e1e6;
+    }
+
+    .product-actions {
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .btn-add-cart {
+      flex: 1;
+      padding: 0.85rem;
+      background: #7c8aff;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-add-cart:hover { background: #6570e0; }
+
+    .btn-save {
+      padding: 0.85rem 1.1rem;
+      background: transparent;
+      border: 1px solid #2a2d3a;
+      color: #9ba1b8;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    .btn-save:hover { border-color: #7c8aff; color: #e1e1e6; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1c1f2e;
+      border: 1px solid #34d399;
+      color: #34d399;
+      padding: 0.75rem 1.5rem;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      opacity: 0;
+      transition: opacity 0.3s, transform 0.3s;
+      z-index: 300;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Product Identifier</h1>
+    <p>Upload a photo to identify products (Proof of Concept)</p>
+  </header>
+
+  <main>
+    <div class="upload-area" id="uploadArea">
+      <div class="upload-placeholder">
+        <div class="upload-icon">📷</div>
+        <h2>Upload a Photo</h2>
+        <span>Click or drag &amp; drop an image</span>
+      </div>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
+
+    <button class="btn-identify" id="btnIdentify" disabled>Identify Objects</button>
+
+    <section class="results-section" id="resultsSection">
+      <div class="results-header">
+        <h3>Detected Objects</h3>
+        <span id="resultCount"></span>
+      </div>
+      <div id="resultsList"></div>
+    </section>
+  </main>
+
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+    <p id="loadingText">Analyzing image...</p>
+  </div>
+
+  <div class="product-modal" id="productModal">
+    <div class="product-page" id="productPage"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const MOCK_RESULTS = [
+      [
+        { label: "Stainless Steel Valve", category: "Plumbing", confidence: 96, sku: "PLB-SSV-2024", price: 45.99, icon: "🔧", brand: "FlowMaster", stock: "In Stock", stockClass: "in-stock", desc: "1/2\" ball valve, 304 stainless steel, 600 WOG rated.", suppliers: [
+          { name: "Wilkens Supply Co.", price: "$45.99", delivery: "2-3 days" },
+          { name: "Ferguson Industrial", price: "$48.50", delivery: "1-2 days" },
+          { name: "HD Supply", price: "$52.00", delivery: "Next day" },
+        ]},
+        { label: "Copper Pipe Fitting", category: "Plumbing", confidence: 89, sku: "PLB-CPF-1187", price: 12.49, icon: "🔩", brand: "CopperPro", stock: "In Stock", stockClass: "in-stock", desc: "3/4\" copper sweat elbow, 90-degree, lead-free.", suppliers: [
+          { name: "Wilkens Supply Co.", price: "$12.49", delivery: "2-3 days" },
+          { name: "Grainger", price: "$13.75", delivery: "1-2 days" },
+        ]},
+        { label: "Pressure Gauge (0-100 PSI)", category: "Instrumentation", confidence: 84, sku: "INS-PG-0100", price: 28.00, icon: "🎛️", brand: "Ashcroft", stock: "Low Stock", stockClass: "low-stock", desc: "2.5\" dial, 1/4\" NPT bottom mount, brass internals.", suppliers: [
+          { name: "Wilkens Supply Co.", price: "$28.00", delivery: "3-5 days" },
+          { name: "MSC Industrial", price: "$31.20", delivery: "2-3 days" },
+        ]},
+        { label: "Hex Bolt M10", category: "Fasteners", confidence: 72, sku: "FST-HB-M10X50", price: 0.89, icon: "🔩", brand: "BoltWorks", stock: "In Stock", stockClass: "in-stock", desc: "M10 x 50mm, Grade 8.8, zinc-plated carbon steel.", suppliers: [
+          { name: "Wilkens Supply Co.", price: "$0.89", delivery: "2-3 days" },
+          { name: "Fastenal", price: "$0.95", delivery: "1 day" },
+          { name: "Bolt Depot", price: "$0.75", delivery: "5-7 days" },
+        ]},
+      ],
+      [
+        { label: "Circuit Breaker 20A", category: "Electrical", confidence: 94, sku: "ELC-CB-20A", price: 8.97, icon: "⚡", brand: "Square D", stock: "In Stock", stockClass: "in-stock", desc: "20-Amp single-pole plug-on neutral breaker.", suppliers: [
+          { name: "Wilkens Supply Co.", price: "$8.97", delivery: "2-3 days" },
+          { name: "Graybar Electric", price: "$9.50", delivery: "1-2 days" },
+          { name: "Rexel USA", price: "$9.25", delivery: "2 days" },
+        ]},
+        { label: "Conduit Connector 3/4\"", category: "Electrical", confidence: 88, sku: "ELC-CC-075", price: 3.45, icon: "🔌", brand: "Hubbell", stock: "In Stock", stockClass: "in-stock", desc: "3/4\" EMT set-screw connector, zinc die-cast.", suppliers: [
+          { name: "Wilkens Supply Co.", price: "$3.45", delivery: "2-3 days" },
+          { name: "Graybar Electric", price: "$3.80", delivery: "1-2 days" },
+        ]},
+        { label: "Wire Nut (Yellow)", category: "Electrical", confidence: 81, sku: "ELC-WN-YLW", price: 5.48, icon: "🟡", brand: "Ideal", stock: "In Stock", stockClass: "in-stock", desc: "Pack of 100, for 10-12 AWG wires, wing-style.", suppliers: [
+          { name: "Wilkens Supply Co.", price: "$5.48", delivery: "2-3 days" },
+          { name: "Anixter", price: "$6.10", delivery: "3-4 days" },
+        ]},
+      ],
+      [
+        { label: "HVAC Filter 20x25", category: "HVAC", confidence: 97, sku: "HVC-FLT-2025", price: 14.99, icon: "🌬️", brand: "Honeywell", stock: "In Stock", stockClass: "in-stock", desc: "20x25x1 pleated furnace air filter, MERV 11.", suppliers: [
+          { name: "Wilkens Supply Co.", price: "$14.99", delivery: "2-3 days" },
+          { name: "Johnstone Supply", price: "$15.50", delivery: "1-2 days" },
+          { name: "Ferguson?"  , price: "$16.25", delivery: "Next day" },
+        ]},
+        { label: "Duct Tape (Silver)", category: "General", confidence: 91, sku: "GEN-DT-SLV", price: 7.98, icon: "🩹", brand: "3M", stock: "In Stock", stockClass: "in-stock", desc: "1.88\" x 55 yd, heavy-duty, all-weather.", suppliers: [
+          { name: "Wilkens Supply Co.", price: "$7.98", delivery: "2-3 days" },
+          { name: "Grainger", price: "$8.45", delivery: "1-2 days" },
+        ]},
+        { label: "Thermostat Digital", category: "HVAC", confidence: 85, sku: "HVC-TH-DIG1", price: 29.99, icon: "🌡️", brand: "Honeywell", stock: "Low Stock", stockClass: "low-stock", desc: "Programmable, 5-2 day schedule, backlit display.", suppliers: [
+          { name: "Wilkens Supply Co.", price: "$29.99", delivery: "3-5 days" },
+          { name: "Johnstone Supply", price: "$32.00", delivery: "2-3 days" },
+        ]},
+        { label: "Refrigerant Can R-410A", category: "HVAC", confidence: 78, sku: "HVC-RF-410A", price: 64.50, icon: "🧊", brand: "Chemours", stock: "In Stock", stockClass: "in-stock", desc: "25 lb cylinder, EPA certified handlers only.", suppliers: [
+          { name: "Wilkens Supply Co.", price: "$64.50", delivery: "3-5 days" },
+          { name: "Carrier Enterprise", price: "$68.00", delivery: "2-3 days" },
+        ]},
+        { label: "Copper Tubing 1/4\"", category: "Plumbing", confidence: 65, sku: "PLB-CT-025", price: 18.75, icon: "🔧", brand: "Mueller", stock: "In Stock", stockClass: "in-stock", desc: "1/4\" OD x 50 ft soft coil, ACR grade.", suppliers: [
+          { name: "Wilkens Supply Co.", price: "$18.75", delivery: "2-3 days" },
+          { name: "Ferguson Industrial", price: "$20.10", delivery: "1-2 days" },
+        ]},
+      ],
+    ];
+
+    const LOADING_MESSAGES = [
+      "Analyzing image...",
+      "Detecting objects...",
+      "Matching product database...",
+      "Calculating confidence scores...",
+      "Finalizing results...",
+    ];
+
+    const uploadArea = document.getElementById("uploadArea");
+    const fileInput = document.getElementById("fileInput");
+    const btnIdentify = document.getElementById("btnIdentify");
+    const loadingOverlay = document.getElementById("loadingOverlay");
+    const loadingText = document.getElementById("loadingText");
+    const resultsSection = document.getElementById("resultsSection");
+    const resultsList = document.getElementById("resultsList");
+    const resultCount = document.getElementById("resultCount");
+
+    let hasImage = false;
+
+    // Upload handlers
+    uploadArea.addEventListener("click", () => {
+      if (!hasImage) fileInput.click();
+    });
+
+    uploadArea.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      if (!hasImage) uploadArea.style.borderColor = "#7c8aff";
+    });
+
+    uploadArea.addEventListener("dragleave", () => {
+      if (!hasImage) uploadArea.style.borderColor = "";
+    });
+
+    uploadArea.addEventListener("drop", (e) => {
+      e.preventDefault();
+      if (!hasImage && e.dataTransfer.files.length) {
+        handleFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) handleFile(fileInput.files[0]);
+    });
+
+    function handleFile(file) {
+      if (!file.type.startsWith("image/")) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        uploadArea.classList.add("has-image");
+        uploadArea.innerHTML = `
+          <div class="preview-container">
+            <img src="${e.target.result}" alt="Uploaded photo">
+            <button class="btn-change" onclick="resetUpload(event)">Change</button>
+          </div>`;
+        hasImage = true;
+        btnIdentify.disabled = false;
+        resultsSection.classList.remove("active");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetUpload(e) {
+      e.stopPropagation();
+      uploadArea.classList.remove("has-image");
+      uploadArea.innerHTML = `
+        <div class="upload-placeholder">
+          <div class="upload-icon">📷</div>
+          <h2>Upload a Photo</h2>
+          <span>Click or drag &amp; drop an image</span>
+        </div>
+        <input type="file" id="fileInput" accept="image/*">`;
+
+      // Re-bind the new file input
+      const newInput = document.getElementById("fileInput");
+      newInput.addEventListener("change", () => {
+        if (newInput.files.length) handleFile(newInput.files[0]);
+      });
+
+      hasImage = false;
+      btnIdentify.disabled = true;
+      resultsSection.classList.remove("active");
+    }
+
+    // Identify flow
+    btnIdentify.addEventListener("click", () => {
+      if (!hasImage) return;
+      runIdentification();
+    });
+
+    async function runIdentification() {
+      loadingOverlay.classList.add("active");
+      resultsSection.classList.remove("active");
+
+      for (let i = 0; i < LOADING_MESSAGES.length; i++) {
+        loadingText.textContent = LOADING_MESSAGES[i];
+        await delay(600 + Math.random() * 500);
+      }
+
+      await delay(400);
+      loadingOverlay.classList.remove("active");
+      showResults();
+    }
+
+    let currentResults = [];
+
+    function showResults() {
+      currentResults = MOCK_RESULTS[Math.floor(Math.random() * MOCK_RESULTS.length)];
+
+      resultsList.innerHTML = "";
+      currentResults.forEach((item, idx) => {
+        const level =
+          item.confidence >= 85 ? "high" : item.confidence >= 70 ? "med" : "low";
+
+        const card = document.createElement("div");
+        card.className = "result-card";
+        card.onclick = () => openProduct(idx);
+        card.innerHTML = `
+          <div class="result-info">
+            <span class="result-label">${item.label}</span>
+            <span class="result-category">${item.category}</span>
+          </div>
+          <span class="confidence-badge confidence-${level}">${item.confidence}%</span>`;
+        resultsList.appendChild(card);
+      });
+
+      resultCount.textContent = `${currentResults.length} items found`;
+      resultsSection.classList.add("active");
+    }
+
+    // Product detail modal
+    const productModal = document.getElementById("productModal");
+    const productPage = document.getElementById("productPage");
+
+    function openProduct(idx) {
+      const p = currentResults[idx];
+      const suppliersHtml = p.suppliers.map(s => `
+        <div class="supplier-card">
+          <div class="supplier-info">
+            <span class="supplier-name">${s.name}</span>
+            <span class="supplier-meta">Delivery: ${s.delivery}</span>
+          </div>
+          <span class="supplier-price">${s.price}</span>
+        </div>`).join("");
+
+      productPage.innerHTML = `
+        <div class="product-topbar">
+          <button class="btn-back" onclick="closeProduct()">Back to results</button>
+          <span>${p.sku}</span>
+        </div>
+        <div class="product-hero">
+          <div class="product-hero-icon">${p.icon}</div>
+          <h2>${p.label}</h2>
+          <div class="product-cat">${p.category} &middot; ${p.brand}</div>
+          <div class="product-price">$${p.price.toFixed(2)}</div>
+          <div class="product-price-note">Best available price</div>
+        </div>
+        <div class="product-details">
+          <h4>Product Details</h4>
+          <div class="detail-row"><span class="detail-key">Description</span><span class="detail-val">${p.desc}</span></div>
+          <div class="detail-row"><span class="detail-key">SKU</span><span class="detail-val">${p.sku}</span></div>
+          <div class="detail-row"><span class="detail-key">Brand</span><span class="detail-val">${p.brand}</span></div>
+          <div class="detail-row"><span class="detail-key">Availability</span><span class="detail-val ${p.stockClass}">${p.stock}</span></div>
+        </div>
+        <div class="suppliers-section">
+          <h4>Suppliers (${p.suppliers.length})</h4>
+          ${suppliersHtml}
+        </div>
+        <div class="product-actions">
+          <button class="btn-add-cart" onclick="showToast('Added to cart: ${p.label}')">Add to Cart</button>
+          <button class="btn-save" onclick="showToast('Saved to favorites')">Save</button>
+        </div>`;
+
+      productModal.classList.add("active");
+    }
+
+    function closeProduct() {
+      productModal.classList.remove("active");
+    }
+
+    productModal.addEventListener("click", (e) => {
+      if (e.target === productModal) closeProduct();
+    });
+
+    // Toast notification
+    const toast = document.getElementById("toast");
+    let toastTimer;
+
+    function showToast(msg) {
+      clearTimeout(toastTimer);
+      toast.textContent = msg;
+      toast.classList.add("show");
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2000);
+    }
+
+    function delay(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+  </script>
+
+</body>
+</html>
