@@ -564,6 +564,7 @@
     const resultCount = document.getElementById("resultCount");
 
     let hasImage = false;
+    let currentImageBase64 = null;
 
     // Upload handlers
     uploadArea.addEventListener("click", () => {
@@ -602,6 +603,7 @@
             <button class="btn-change" onclick="resetUpload(event)">Change</button>
           </div>`;
         hasImage = true;
+        currentImageBase64 = e.target.result;
         btnIdentify.disabled = false;
         resultsSection.classList.remove("active");
       };
@@ -626,6 +628,7 @@
       });
 
       hasImage = false;
+      currentImageBase64 = null;
       btnIdentify.disabled = true;
       resultsSection.classList.remove("active");
     }
@@ -636,39 +639,89 @@
       runIdentification();
     });
 
+    let useAPI = false; // switches to true when the server API responds
+    let currentResults = [];
+
     async function runIdentification() {
       loadingOverlay.classList.add("active");
       resultsSection.classList.remove("active");
 
-      for (let i = 0; i < LOADING_MESSAGES.length; i++) {
-        loadingText.textContent = LOADING_MESSAGES[i];
-        await delay(600 + Math.random() * 500);
+      let apiResults = null;
+
+      // Try calling the real API first
+      try {
+        loadingText.textContent = "Sending image to AI...";
+        const resp = await fetch("/api/identify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: currentImageBase64 }),
+        });
+
+        if (resp.ok) {
+          const data = await resp.json();
+          apiResults = data.results;
+          useAPI = true;
+        }
+      } catch {
+        // API not available — fall back to mock data
       }
 
-      await delay(400);
+      if (!apiResults) {
+        // Show mock loading messages
+        for (let i = 0; i < LOADING_MESSAGES.length; i++) {
+          loadingText.textContent = LOADING_MESSAGES[i];
+          await delay(600 + Math.random() * 500);
+        }
+        await delay(400);
+      }
+
       loadingOverlay.classList.remove("active");
-      showResults();
+      showResults(apiResults);
     }
 
-    let currentResults = [];
-
-    function showResults() {
-      currentResults = MOCK_RESULTS[Math.floor(Math.random() * MOCK_RESULTS.length)];
+    function showResults(apiResults) {
+      if (apiResults) {
+        // Real API results — no confidence score, has marketplaces
+        currentResults = apiResults.map((item) => ({
+          ...item,
+          confidence: null,
+          icon: "📦",
+          sku: "—",
+          price: item.estimated_price || 0,
+          brand: item.brand || "Unknown",
+          stock: "Check marketplace",
+          stockClass: "",
+          desc: item.label,
+          suppliers: [],
+        }));
+      } else {
+        // Mock fallback
+        currentResults = MOCK_RESULTS[Math.floor(Math.random() * MOCK_RESULTS.length)];
+      }
 
       resultsList.innerHTML = "";
       currentResults.forEach((item, idx) => {
-        const level =
-          item.confidence >= 85 ? "high" : item.confidence >= 70 ? "med" : "low";
-
         const card = document.createElement("div");
         card.className = "result-card";
         card.onclick = () => openProduct(idx);
-        card.innerHTML = `
-          <div class="result-info">
-            <span class="result-label">${item.label}</span>
-            <span class="result-category">${item.category}</span>
-          </div>
-          <span class="confidence-badge confidence-${level}">${item.confidence}%</span>`;
+
+        if (item.confidence !== null && item.confidence !== undefined) {
+          const level = item.confidence >= 85 ? "high" : item.confidence >= 70 ? "med" : "low";
+          card.innerHTML = `
+            <div class="result-info">
+              <span class="result-label">${item.label}</span>
+              <span class="result-category">${item.category}</span>
+            </div>
+            <span class="confidence-badge confidence-${level}">${item.confidence}%</span>`;
+        } else {
+          card.innerHTML = `
+            <div class="result-info">
+              <span class="result-label">${item.label}</span>
+              <span class="result-category">${item.category} · ${item.brand}</span>
+            </div>
+            <span class="confidence-badge confidence-high">AI</span>`;
+        }
+
         resultsList.appendChild(card);
       });
 
@@ -682,38 +735,62 @@
 
     function openProduct(idx) {
       const p = currentResults[idx];
-      const suppliersHtml = p.suppliers.map(s => `
-        <div class="supplier-card">
-          <div class="supplier-info">
-            <span class="supplier-name">${s.name}</span>
-            <span class="supplier-meta">Delivery: ${s.delivery}</span>
-          </div>
-          <span class="supplier-price">${s.price}</span>
-        </div>`).join("");
+
+      // Build suppliers or marketplace links section
+      let linksHtml = "";
+
+      if (p.marketplaces && p.marketplaces.length > 0) {
+        // API mode: show marketplace links
+        linksHtml = `
+          <div class="suppliers-section">
+            <h4>Find on Marketplaces</h4>
+            ${p.marketplaces.map(m => `
+              <a href="${m.url}" target="_blank" rel="noopener" class="supplier-card" style="text-decoration:none;color:inherit;cursor:pointer;">
+                <div class="supplier-info">
+                  <span class="supplier-name">${m.icon} ${m.name}</span>
+                  <span class="supplier-meta">Search for this product</span>
+                </div>
+                <span class="supplier-price" style="font-size:0.85rem;color:#7c8aff;">Visit &rarr;</span>
+              </a>`).join("")}
+          </div>`;
+      } else if (p.suppliers && p.suppliers.length > 0) {
+        // Mock mode: show suppliers
+        linksHtml = `
+          <div class="suppliers-section">
+            <h4>Suppliers (${p.suppliers.length})</h4>
+            ${p.suppliers.map(s => `
+              <div class="supplier-card">
+                <div class="supplier-info">
+                  <span class="supplier-name">${s.name}</span>
+                  <span class="supplier-meta">Delivery: ${s.delivery}</span>
+                </div>
+                <span class="supplier-price">${s.price}</span>
+              </div>`).join("")}
+          </div>`;
+      }
+
+      const priceDisplay = p.price ? `$${Number(p.price).toFixed(2)}` : "—";
 
       productPage.innerHTML = `
         <div class="product-topbar">
           <button class="btn-back" onclick="closeProduct()">Back to results</button>
-          <span>${p.sku}</span>
+          <span>${p.sku || ""}</span>
         </div>
         <div class="product-hero">
           <div class="product-hero-icon">${p.icon}</div>
           <h2>${p.label}</h2>
           <div class="product-cat">${p.category} &middot; ${p.brand}</div>
-          <div class="product-price">$${p.price.toFixed(2)}</div>
-          <div class="product-price-note">Best available price</div>
+          <div class="product-price">${priceDisplay}</div>
+          <div class="product-price-note">${p.marketplaces ? "Estimated price" : "Best available price"}</div>
         </div>
         <div class="product-details">
           <h4>Product Details</h4>
           <div class="detail-row"><span class="detail-key">Description</span><span class="detail-val">${p.desc}</span></div>
-          <div class="detail-row"><span class="detail-key">SKU</span><span class="detail-val">${p.sku}</span></div>
+          ${p.sku && p.sku !== "—" ? `<div class="detail-row"><span class="detail-key">SKU</span><span class="detail-val">${p.sku}</span></div>` : ""}
           <div class="detail-row"><span class="detail-key">Brand</span><span class="detail-val">${p.brand}</span></div>
-          <div class="detail-row"><span class="detail-key">Availability</span><span class="detail-val ${p.stockClass}">${p.stock}</span></div>
+          <div class="detail-row"><span class="detail-key">Availability</span><span class="detail-val ${p.stockClass || ""}">${p.stock}</span></div>
         </div>
-        <div class="suppliers-section">
-          <h4>Suppliers (${p.suppliers.length})</h4>
-          ${suppliersHtml}
-        </div>
+        ${linksHtml}
         <div class="product-actions">
           <button class="btn-add-cart" onclick="showToast('Added to cart: ${p.label}')">Add to Cart</button>
           <button class="btn-save" onclick="showToast('Saved to favorites')">Save</button>
