@@ -681,7 +681,7 @@
 
     function showResults(apiResults) {
       if (apiResults) {
-        // Real API results — no confidence score, has marketplaces
+        // Real API results — AI provides direct product URL
         currentResults = apiResults.map((item) => ({
           ...item,
           confidence: null,
@@ -689,9 +689,10 @@
           sku: "—",
           price: item.estimated_price || 0,
           brand: item.brand || "Unknown",
-          stock: "Check marketplace",
+          stock: "Check retailer",
           stockClass: "",
           desc: item.label,
+          product_url: item.product_url || null,
           suppliers: [],
         }));
       } else {
@@ -736,22 +737,21 @@
     function openProduct(idx) {
       const p = currentResults[idx];
 
-      // Build suppliers or marketplace links section
+      // Build suppliers or product link section
       let linksHtml = "";
 
-      if (p.marketplaces && p.marketplaces.length > 0) {
-        // API mode: show marketplace links
+      if (p.product_url) {
+        // API mode: show direct product link from AI
         linksHtml = `
           <div class="suppliers-section">
-            <h4>Find on Marketplaces</h4>
-            ${p.marketplaces.map(m => `
-              <a href="${m.url}" target="_blank" rel="noopener" class="supplier-card" style="text-decoration:none;color:inherit;cursor:pointer;">
-                <div class="supplier-info">
-                  <span class="supplier-name">${m.icon} ${m.name}</span>
-                  <span class="supplier-meta">Search for this product</span>
-                </div>
-                <span class="supplier-price" style="font-size:0.85rem;color:#7c8aff;">Visit &rarr;</span>
-              </a>`).join("")}
+            <h4>Product Link</h4>
+            <a href="${p.product_url}" target="_blank" rel="noopener" class="supplier-card" style="text-decoration:none;color:inherit;cursor:pointer;">
+              <div class="supplier-info">
+                <span class="supplier-name">🛒 View Product Page</span>
+                <span class="supplier-meta">${p.product_url}</span>
+              </div>
+              <span class="supplier-price" style="font-size:0.85rem;color:#7c8aff;">Visit &rarr;</span>
+            </a>
           </div>`;
       } else if (p.suppliers && p.suppliers.length > 0) {
         // Mock mode: show suppliers
@@ -781,7 +781,7 @@
           <h2>${p.label}</h2>
           <div class="product-cat">${p.category} &middot; ${p.brand}</div>
           <div class="product-price">${priceDisplay}</div>
-          <div class="product-price-note">${p.marketplaces ? "Estimated price" : "Best available price"}</div>
+          <div class="product-price-note">${p.product_url ? "Estimated price" : "Best available price"}</div>
         </div>
         <div class="product-details">
           <h4>Product Details</h4>
